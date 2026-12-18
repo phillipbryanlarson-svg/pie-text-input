@@ -46,7 +46,7 @@ Live demo: https://phillipbryanlarson-svg.github.io/pie-text-input/
 
 ## 1.0 (internal iteration v31)
 
-First public release, published on 17 December 2026 in commit [`8d1eb37`](https://github.com/phillipbryanlarson-svg/pie-text-input/commit/8d1eb374ddcd012f9d3efbab2363d986ca62ba0f) and tagged [`v1.0`](https://github.com/phillipbryanlarson-svg/pie-text-input/tree/v1.0).
+First public release, published on 17 December 2026 in commit [`8d1eb37`](https://github.com/phillipbryanlarson-svg/pie-text-input/commit/8d1eb374ddcd012f9d3efbab2363d986ca62ba0f).
 
 - Live demo of 1.0: https://phillipbryanlarson-svg.github.io/pie-text-input/versions/1.0/
 - A byte-for-byte copy of the 1.0 file is kept at [`versions/1.0/index.html`](versions/1.0/index.html), so its fingerprint still matches the publication.

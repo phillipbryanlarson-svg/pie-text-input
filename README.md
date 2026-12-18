@@ -86,7 +86,7 @@ The full technical description, with figures and variations, is published on Tec
 
 > Larson, Phillip Bryan, "Pie-Menu Text Entry for Round Touchscreen Watches, with Rotary Dialing and Three Ways to Reach a Second Character", Technical Disclosure Commons, https://www.tdcommons.org/dpubs_series/14099
 
-The publication describes release 1.0 (internal iteration v31). Its reference file is kept unchanged at [`versions/1.0/index.html`](versions/1.0/index.html) and in the original commit, tagged [`v1.0`](https://github.com/phillipbryanlarson-svg/pie-text-input/tree/v1.0). Its SHA-256 fingerprint, the one given in the publication, is
+The publication describes release 1.0 (internal iteration v31). Its reference file is kept unchanged at [`versions/1.0/index.html`](versions/1.0/index.html) and in the original commit, [`8d1eb37`](https://github.com/phillipbryanlarson-svg/pie-text-input/tree/8d1eb374ddcd012f9d3efbab2363d986ca62ba0f). Its SHA-256 fingerprint, the one given in the publication, is
 `543b45cc5c963377f74abe9ec5c2e33985e21deb56fe11ce3c3dd2886e19ee2f`.
 
 The current reference file, [`index.html`](index.html) (release 1.1, internal iteration v34), has SHA-256 fingerprint
