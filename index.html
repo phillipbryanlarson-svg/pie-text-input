@@ -19,6 +19,7 @@
   --hub-bg:rgba(255,255,255,.65); --hub-border:#111; --hub-ink:#111; --hub-sub:#333; --hub-shadow:0 4px 16px rgba(0,0,0,.35);
   --ring-ink:#fff; --ring-stroke:#111;
   --arrow-off:rgba(255,255,255,.8); --arrow-on:#ffe14d; --arrow-off2:rgba(196,240,255,.85); --arrow-on2:#3fd0ff; --arrow-stroke:#111;
+  --guide-fill:rgba(255,255,255,.26); --guide-stroke:rgba(17,17,17,.62);
   --nub-fill:rgba(255,255,255,.78); --nub-stroke:#111; --nub-ink:#111; --nub-hi:#fff; --nub-on:#111; --nub-on-ink:#fff;
   --strip-fill:rgba(255,255,255,.86); --strip-stroke:#111; --strip-ink:#111; --strip-press:#86e59b; --strip-font:var(--sans);
   --box-bg:#fff; --box-ink:#111; --box-edge:#111; --box-ph:#8a8a8a; --box-lines:none;
@@ -36,6 +37,7 @@
   --hub-bg:rgba(24,27,34,.93); --hub-border:#3a404c; --hub-ink:#e9ecf1; --hub-sub:#9097a3; --hub-shadow:0 4px 16px rgba(0,0,0,.6);
   --ring-ink:#9aa2ae; --ring-stroke:#0c0d10;
   --arrow-off:#4a5160; --arrow-on:#e9ecf1; --arrow-off2:#5c4a33; --arrow-on2:#ffb454; --arrow-stroke:#07080a;
+  --guide-fill:rgba(255,180,84,.13); --guide-stroke:rgba(255,180,84,.85);
   --nub-fill:#232831; --nub-stroke:#454c59; --nub-ink:#dde1e8; --nub-hi:#323946; --nub-on:#ffb454; --nub-on-ink:#1b1206;
   --strip-fill:rgba(32,36,44,.96); --strip-stroke:#454c59; --strip-ink:#e4e7ec; --strip-press:#2f6f4a;
   --box-bg:#11141a; --box-ink:#e9ecf1; --box-edge:#3a404c; --box-ph:#5d6470;
@@ -56,6 +58,7 @@
   --hub-bg:rgba(248,238,214,.9); --hub-border:#4a3520; --hub-ink:#33241a; --hub-sub:#6a5136; --hub-shadow:0 3px 10px rgba(60,35,10,.35);
   --ring-ink:#3d2b1c; --ring-stroke:#f1e4c4;
   --arrow-off:#d8c191; --arrow-on:#33241a; --arrow-off2:#d9a88f; --arrow-on2:#9a3b1e; --arrow-stroke:#4a3520;
+  --guide-fill:rgba(74,53,32,.10); --guide-stroke:rgba(74,53,32,.72);
   --nub-fill:#f6ead0; --nub-stroke:#4a3520; --nub-ink:#33241a; --nub-hi:#fffaf0; --nub-on:#9a3b1e; --nub-on-ink:#fbf1dc;
   --strip-fill:rgba(248,239,216,.95); --strip-stroke:#4a3520; --strip-ink:#33241a; --strip-press:#c9d49a; --strip-font:var(--serif);
   --box-bg:#fbf4e3; --box-ink:#2c2017; --box-edge:#4a3520; --box-ph:#a08a6a;
@@ -119,6 +122,12 @@ svg.pie{width:100%;height:100%;display:block;border-radius:50%;background:var(--
 .nub.on circle{fill:var(--nub-on)}
 .nub.on text{fill:var(--nub-on-ink)}
 .nub.lock circle{stroke-width:4}
+.swipe-guide{pointer-events:none}
+.swipe-guide .zone{fill:none;stroke:var(--guide-stroke);stroke-width:2.2;stroke-dasharray:3 2.2;stroke-linecap:round}
+.swipe-guide .lane{fill:none;stroke:var(--guide-stroke);stroke-width:.8;stroke-dasharray:2 2.6;stroke-linecap:round;opacity:.6}
+.swipe-guide .head{fill:var(--guide-stroke)}
+.swipe-guide .badge circle{fill:var(--nub-fill);stroke:var(--nub-stroke);stroke-width:1}
+.swipe-guide .badge text{font-size:5.4px;font-weight:900;fill:var(--nub-ink);text-anchor:middle;dominant-baseline:central}
 .dial-arrow{fill:var(--arrow-off);stroke:var(--arrow-stroke);stroke-width:1.2px;stroke-linejoin:round;pointer-events:none;transition:fill .1s linear}
 .dial-arrow.on{fill:var(--arrow-on);stroke-width:1.6px}
 .dial-arrow[data-d="bottom"]{fill:var(--arrow-off2)}
@@ -206,6 +215,7 @@ svg.pie{transition:opacity .12s ease}
     <button id="omTap">Input mode: Drag</button>
     <button id="omEndless">Endless mode: OFF</button>
     <button id="omSwipe">Swipe gestures: OFF</button>
+    <button id="omSwipeGuide">Swipe guide: ON</button>
     <button id="omModes">Extra modes: OFF</button>
     <button id="omRotLock">Rotation lock: OFF</button>
     <button id="omWheel">Wheel spin: reset to start</button>
@@ -847,6 +857,7 @@ const omLayout=document.getElementById('omLayout');
 const omCaps=document.getElementById('omCaps');
 const omClose=document.getElementById('omClose');
 const omSwipe=document.getElementById('omSwipe');
+const omSwipeGuide=document.getElementById('omSwipeGuide');
 const omEndless=document.getElementById('omEndless');
 const omSug=document.getElementById('omSug');
 const countSlider=document.getElementById('countSlider'), csThumb=document.getElementById('csThumb');
@@ -1164,12 +1175,17 @@ function render(keepHighlightAngle=null){
       // phrases: two lines running along the slice (big phrase, then its small partner beside it),
       // turned so they never read upside down, and shrunk to fit between the status ring and the rim
       if(md && md.kind==='words'){
-        const rc=62.5, room=37, deg=mid*180/Math.PI, flipSide=Math.cos(mid)<0, rot=flipSide ? deg+180 : deg;
-        const cx=(CX+rc*Math.cos(mid)).toFixed(2), cy=(CY+rc*Math.sin(mid)).toFixed(2);
-        [[t1,'slice-num phrase',-3.3],[t2,'slice-tag phrase',4.1]].forEach(([t,cls,dy])=>{
+        // Each line keeps a fixed place on its slice — the big phrase on the slice's counter-clockwise
+        // side, the small one on its clockwise side — and turns over on its own centre to stay upright.
+        // A turned wheel never moves one line onto the other's side (see radialUpright / applySpin).
+        const rc=62.5, room=37, deg=mid*180/Math.PI, up=radialUpright(i,deg), rot=up ? deg+180 : deg;
+        const nx=Math.sin(mid), ny=-Math.cos(mid);   // unit step towards the counter-clockwise side
+        [[t1,'slice-num phrase',3.3],[t2,'slice-tag phrase',-4.1]].forEach(([t,cls,off])=>{
           t.setAttribute("class",cls+(t.classList.contains('alt')?' alt':'')+(t.classList.contains('pri')?' pri':'')+' radial');
-          t.setAttribute("x",cx); t.setAttribute("y",cy); t.setAttribute("dy",dy);
-          t.setAttribute("transform",`rotate(${rot.toFixed(2)} ${cx} ${cy})`);
+          const px=(CX+rc*Math.cos(mid)+off*nx).toFixed(2), py=(CY+rc*Math.sin(mid)+off*ny).toFixed(2);
+          t.setAttribute("x",px); t.setAttribute("y",py); t.removeAttribute("dy");
+          t.dataset.i=i; t.dataset.mid=deg.toFixed(3);
+          t.setAttribute("transform",`rotate(${rot.toFixed(2)} ${px} ${py})`);
           const w=t.getComputedTextLength();
           if(w>room) t.style.fontSize=(parseFloat(getComputedStyle(t).fontSize)*room/w).toFixed(2)+"px";
         });
@@ -1228,6 +1244,7 @@ function render(keepHighlightAngle=null){
       a.setAttribute("d",`M ${CX-hw} ${base} L ${CX+hw} ${base} L ${CX} ${tip} Z`);
       pie.appendChild(a);
     });
+    drawSwipeGuide();
     centerBtn.classList.remove('half');
     centerBtn.style.top="50%";
     centerBtn.innerHTML = hubHTML(); // '‹' (back), or a preview of what has been typed
@@ -1302,7 +1319,7 @@ function noteEntry(item){ // item: the text typed, or {s,del,restore} for an acc
   if(!endless && entered>=autoReturn){ goBack(); return false; }
   updateCountHint(); centerBtn.innerHTML=hubHTML(); refreshSuggestions(); return true;
 }
-// ---- swipes across an open pie menu: left/right = neighbouring pie menu, up/down = next/previous mode ----
+// ---- swipes out from the hub of an open pie: left / right = neighbouring pie menu, up / down = mode, up-left = clear, up-right = send, down-left / down-right = space ----
 const NUBS=[['up',0,-1,'⇧'],['down',0,1,'▼'],['left',-1,0,'◀'],['right',1,0,'▶']];
 let homeGesture=false; // the current touch started on the home screen (it opened the pie)
 // which rim half-circle (if any) is a client point on?
@@ -1315,20 +1332,90 @@ function nubAt(x,y){
   return null;
 }
 function setNubHi(name){ pie.querySelectorAll('.nub').forEach(g=>g.classList.toggle('hi', g.dataset.d===name)); }
-let swipesOn=false; // cross-screen swipe gestures (left/right = menu, up/down = mode) can be turned off in options
+let swipesOn=(()=>{ try{ return localStorage.getItem('pieSwipes')==='1'; }catch(_){ return false; } })(); // cross-screen swipe gestures (left/right = menu, up/down = mode), an option kept between visits
 let swipe=null; // {id,x,y,t,dir} for a touch that began while a pie menu was already open
-function takeSwipe(e){
-  if(!swipe || swipe.id!==e.pointerId) return null;
-  const sw=swipe; swipe=null;
-  if(!swipesOn || layer!==1 || performance.now()-sw.t>700) return null; // a swipe is one quick stroke
-  const rad=wrap.getBoundingClientRect().width/2;
-  const dx=e.clientX-sw.x, dy=e.clientY-sw.y, adx=Math.abs(dx), ady=Math.abs(dy);
-  const need=rad*1.2; // must travel most of the way across the screen, in a straight line
-  let d=null;
-  if(adx>=need && adx>=2*ady) d = dx<0 ? 'left' : 'right';
-  else if(ady>=need && ady>=2*adx) d = dy<0 ? 'up' : 'down';
-  if(d){ l1Dir=sw.dir; if(sw.rot!==undefined) wheelRot=sw.rot; } // undo any character swap or spin the stroke caused on its way across
-  return d;
+function takeSwipe(e){ // swipes start on the centre hub now (hubSwipe, below): a touch that began on a slice never is one
+  if(swipe && swipe.id===e.pointerId) swipe=null;
+  return null;
+}
+// Swipes start on the centre hub and run straight out in one of eight directions:
+//   up = next mode (next screen without extra modes)   down = previous mode (previous screen)
+//   left = the screen to the left (like ◀)             right = the screen to the right (like ▶)
+//   up-left = clear what the hub previews              up-right = send it to the notes (home screen)
+//   down-left or down-right = a space (like ▼)
+// The finger must reach SWIPE_REACH × the radius from the centre within SWIPE_MS, heading within
+// SWIPE_TOL degrees of its direction (directions are 45° apart, so there is a small gap between them).
+// A touch that starts on a slice, a strip or a rim button is never a swipe, so slide-offs and dials
+// can't be mistaken for one.
+const SWIPE_DIRS=[['up',-90],['down',90],['left',180],['right',0],['ul',-135],['ur',-45],['dl',135],['dr',45]];
+const SWIPE_ACTION={up:'modeNext', down:'modePrev', left:'left', right:'right', ul:'clear', ur:'send', dl:'down', dr:'down'};
+const SWIPE_REACH=0.6, SWIPE_MS=900, SWIPE_TOL=20;
+let hubSwipe=null, hubSwipeT=0; // a touch that began on the hub of an open pie; when the last swipe fired
+function hubSwipeDir(x,y){
+  if(!hubSwipe || !swipesOn || layer!==1 || performance.now()-hubSwipe.t>SWIPE_MS) return null;
+  const r=wrap.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2, rad=r.width/2;
+  if(Math.hypot(x-cx,y-cy) < rad*SWIPE_REACH) return null; // not out in the swipe zones yet
+  const a=Math.atan2(y-hubSwipe.y, x-hubSwipe.x)*180/Math.PI; // on screen: 0 = right, 90 = down
+  for(const [name,deg] of SWIPE_DIRS) if(Math.abs(((a-deg+540)%360)-180)<=SWIPE_TOL) return SWIPE_ACTION[name];
+  return null;
+}
+function fireHubSwipe(d){
+  hubSwipe=null; hubSwipeT=performance.now();
+  cancelHubHold(); hubDownT=0; hubHoldFired=false; // the hub's own hold and tap don't happen
+  if(d==='modeNext' || d==='modePrev'){
+    haltWheel();
+    if(extraModes) stepMode(d==='modeNext' ? 1 : -1);
+    else doSwipe(d==='modeNext' ? 'left' : 'right'); // without extra modes: next / previous screen
+    return;
+  }
+  if(d==='clear'){ clearPreview(); return; }
+  if(d==='send'){ sendToNotes(); return; }
+  doSwipe(d);
+}
+// A touch that began on the hub is watched at page level, ahead of the hub button's own handlers, so the
+// hub keeps its tap and hold. Leaving the hub cancels its hold here too: with a mouse the button stops
+// hearing the pointer once it leaves, and its hold would otherwise still fire after a drag off the hub.
+window.addEventListener('pointermove', e=>{
+  if(!hubSwipe || e.pointerId!==hubSwipe.id) return;
+  if(!inHubButton(e.clientX,e.clientY) && hubDownT){ cancelHubHold(); hubDownT=0; }
+  const d=hubSwipeDir(e.clientX,e.clientY); if(d) fireHubSwipe(d);
+}, true);
+window.addEventListener('pointerup', e=>{
+  if(!hubSwipe || e.pointerId!==hubSwipe.id) return;
+  const d=hubSwipeDir(e.clientX,e.clientY); hubSwipe=null;
+  if(!inHubButton(e.clientX,e.clientY)){ cancelHubHold(); hubDownT=0; }
+  if(d) fireHubSwipe(d);
+}, true);
+window.addEventListener('pointercancel', e=>{ if(hubSwipe && e.pointerId===hubSwipe.id) hubSwipe=null; }, true);
+let swipeGuide=(()=>{ try{ return localStorage.getItem('pieSwipeGuide')!=='0'; }catch(_){ return true; } })(); // on unless turned off
+// The swipe guide: while swipes are on, a dashed X over the open pie shows the four diagonal swipes —
+// each starts at its badge on the hub's edge and runs out to a marked zone (the directions that count).
+function drawSwipeGuide(){
+  const old=document.getElementById('swipeGuide'); if(old) old.remove();
+  if(layer!==1 || !swipesOn || !swipeGuide) return;
+  const NS="http://www.w3.org/2000/svg", d2r=Math.PI/180;
+  const pt=(rr,a)=>[(CX+rr*Math.cos(a*d2r)).toFixed(2),(CY+rr*Math.sin(a*d2r)).toFixed(2)];
+  const g=document.createElementNS(NS,"g"); g.setAttribute("id","swipeGuide"); g.setAttribute("class","swipe-guide");
+  // the action sits in a small badge just outside the hub (clear of the slice labels); the arrow runs
+  // from it out to the zone, which reaches the inner edge of the rim band
+  const R1=50.5, LBL=45.8, GLYPH={up:'↑', down:'↓', left:'◀', right:'▶', ul:'✕', ur:'✓', dl:'␣', dr:'␣'};
+  for(const [name,deg] of SWIPE_DIRS){
+    const a1=deg-SWIPE_TOL, a2=deg+SWIPE_TOL, R2=(name==='up' || name==='down') ? 72 : 81.5;
+    const z=document.createElementNS(NS,"path"); z.setAttribute("class","zone"); z.dataset.d=name;
+    z.setAttribute("d",`M ${pt(R2,a1).join(' ')} A ${R2} ${R2} 0 0 1 ${pt(R2,a2).join(' ')}`); // the arc the swipe heads for
+    g.appendChild(z);
+    const ln=document.createElementNS(NS,"path"); ln.setAttribute("class","lane");
+    ln.setAttribute("d",`M ${pt(LBL+6,deg).join(' ')} L ${pt(R2-5,deg).join(' ')}`); g.appendChild(ln);
+    const tip=pt(R2+1.5,deg), bl=pt(R2-5,deg-3.4), br=pt(R2-5,deg+3.4);
+    const ah=document.createElementNS(NS,"path"); ah.setAttribute("class","head");
+    ah.setAttribute("d",`M ${tip.join(' ')} L ${bl.join(' ')} L ${br.join(' ')} Z`); g.appendChild(ah);
+    const b=document.createElementNS(NS,"g"); b.setAttribute("class","badge");
+    const [bx,by]=pt((name==='up' || name==='down') ? LBL+1.8 : LBL, deg), c=document.createElementNS(NS,"circle"); // up/down clear the hub's ring text
+    c.setAttribute("cx",bx); c.setAttribute("cy",by); c.setAttribute("r","4.4");
+    const t=document.createElementNS(NS,"text"); t.setAttribute("x",bx); t.setAttribute("y",by); t.textContent=GLYPH[name];
+    b.appendChild(c); b.appendChild(t); g.appendChild(b);
+  }
+  pie.appendChild(g);
 }
 // tap on the hub while a pie menu is open. With the return-after count above 1 it edits what
 // has been entered: it deletes the last entry (a character, emoji or quick word), and once
@@ -1336,6 +1423,10 @@ function takeSwipe(e){
 function hubPress(){
   if(!multiEntry()){ hubTap(); return; }
   if(!typedLog.length){ goBack(); return; }
+  deleteLastEntry();
+}
+// take back the last thing typed since this pie opened (a character, emoji, phrase or accepted word)
+function deleteLastEntry(quiet){
   const last=typedLog.pop(), el=textInput;
   el.focus();
   const p=el.selectionStart||el.value.length;
@@ -1349,7 +1440,19 @@ function hubPress(){
   }else doBackspace();
   autoSpaceAt=-1;
   entered=Math.max(0, entered-1);
-  haptic(); updateCountHint(); centerBtn.innerHTML=hubHTML(); refreshSuggestions();
+  if(!quiet) haptic();
+  updateCountHint(); centerBtn.innerHTML=hubHTML(); refreshSuggestions();
+}
+// left swipe from the hub: clear everything the hub previews (all typed since this pie opened)
+function clearPreview(){
+  if(!typedLog.length){ showToast('Nothing to clear'); return; }
+  for(let k=0; typedLog.length && k<1000; k++) deleteLastEntry(true);
+  haptic(); showToast('Cleared');
+}
+// right swipe from the hub: send it to the notes — back to the home screen, where the text box has it
+function sendToNotes(){
+  const n=typedLog.length; haptic(); goBack();
+  showToast(n ? 'Sent to notes' : 'Back to notes');
 }
 // ---- word suggestions: completions for the word being typed + next-word guesses from context ----
 // Data: SUG_VOCAB (words, most common first), SUG_CLASS (one word-class letter per word),
@@ -1733,6 +1836,27 @@ function applySpin(){
   const deg=(wheelRot-spinBase)*180/Math.PI;
   w.setAttribute('transform',`rotate(${deg.toFixed(2)} ${CX} ${CY})`);
   w.querySelectorAll('text:not(.radial)').forEach(t=>t.setAttribute('transform',`rotate(${(-deg).toFixed(2)} ${t.getAttribute('x')} ${t.getAttribute('y')})`));
+  // phrases run along their slices, so they turn with the wheel; each line turns over on its own centre
+  // as its slice passes the top or bottom, so it never reads upside down and never changes place
+  w.querySelectorAll('text.radial').forEach(t=>{
+    const m=+t.dataset.mid, up=radialUpright(+t.dataset.i, m+deg), rot=(up ? m+180 : m).toFixed(2);
+    const want=`rotate(${rot} ${t.getAttribute('x')} ${t.getAttribute('y')})`;
+    if(t.getAttribute('transform')!==want) t.setAttribute('transform',want);
+  });
+}
+// Is a slice's phrase text turned over (read from the rim inwards) at this on-screen angle? Text reading
+// outwards is upright on the right half, inwards on the left half. The state only changes 15° past the
+// vertical, so a slice resting at a dial pointer doesn't flip back and forth, and it is kept per slice so
+// the redraw after a spin shows the same thing the spin did.
+let radialFlip=[];
+const FLIP_HYST=Math.sin(15*Math.PI/180);
+function radialUpright(i,screenDeg){
+  const c=Math.cos(screenDeg*Math.PI/180);
+  let f=radialFlip[i];
+  if(f===undefined) f = c<0;
+  else if(f && c>FLIP_HYST) f=false;
+  else if(!f && c<-FLIP_HYST) f=true;
+  radialFlip[i]=f; return f;
 }
 
 // ---- dialing, like an old rotary phone: slide round the outer edge band and the wheel turns with the
@@ -2076,7 +2200,8 @@ function updateEndlessBtn(){
   omEndless.textContent = endless ? 'Endless mode: ON (tap to turn off)' : 'Endless mode: OFF (tap to turn on)';
   omCount.classList.toggle('dim', endless); omCountLabel.classList.toggle('dim', endless);
 }
-function updateSwipeBtn(){ omSwipe.textContent = swipesOn ? 'Swipe gestures: ON (tap to turn off)' : 'Swipe gestures: OFF (tap to turn on)'; }
+function updateSwipeBtn(){ omSwipe.textContent = swipesOn ? 'Swipe gestures: ON (tap to turn off)' : 'Swipe gestures: OFF (tap to turn on)'; updateSwipeGuideBtn(); }
+function updateSwipeGuideBtn(){ omSwipeGuide.textContent = (swipeGuide ? 'Swipe guide: ON (tap to hide)' : 'Swipe guide: OFF (tap to show)') + (swipesOn ? '' : ' · swipes are off'); }
 function updateSugBtn(){ omSug.textContent = sugOn ? 'Word suggestions: ON (tap to turn off)' : 'Word suggestions: OFF (tap to turn on)'; }
 function openMenu(){ updateClockBtn(); updateModesBtn(); updateRotLockBtn(); updateSugBtn(); updateSwipeBtn(); updateEndlessBtn(); menuOpen=true; updateLayoutBtn(); updateCapsBtn(); updateTapBtn(); optMenu.classList.add('open'); optMenu.scrollTop=0; }
 function closeMenu(){ menuOpen=false; optMenu.classList.remove('open'); }
@@ -2107,6 +2232,7 @@ centerBtn.addEventListener('pointerdown', e=>{
   // Latin layer-1: touch-start on the hub — hold (0.6s) = previous mode, quick tap = next mode
   if(layer===1){
     hubHoldFired=false; cancelHubHold();
+    hubSwipe = {id:e.pointerId, x:e.clientX, y:e.clientY, t:performance.now()}; // may become a swipe (when they're on)
     hubDownT=performance.now();
     hubHoldTimer=setTimeout(()=>{ hubHoldTimer=null; hubHoldFired=true; hubDownT=0; hubHold(); }, HUB_HOLD_MS);
     return;
@@ -2157,6 +2283,7 @@ centerBtn.addEventListener('pointerup', e=>{
 centerBtn.addEventListener('pointercancel', ()=>{ hubDownT=0; cancelBothHolds(); });
 centerBtn.onclick=(e)=>{
   e.stopPropagation();
+  if(performance.now()-hubSwipeT<500) return; // the touch was a swipe from the hub, not a tap
   if(swallowHubClick){ swallowHubClick=false; hubMistarget=false; return; } // mis-targeted touch — no hub tap action
   cancelHold(); cancelHubHold();
   if(hubHoldFired){ hubHoldFired=false; return; } // hub hold changed the mode — no tap action
@@ -2250,7 +2377,15 @@ omEndless.addEventListener('click', e=>{
 omSwipe.addEventListener('click', e=>{
   e.stopPropagation();
   swipesOn=!swipesOn; haptic(); updateSwipeBtn();
-  showToast(swipesOn ? 'Swipe gestures ON' : 'Swipe gestures OFF: use the rim half-circles');
+  try{ localStorage.setItem('pieSwipes', swipesOn ? '1' : '0'); }catch(_){}
+  drawSwipeGuide();
+  showToast(swipesOn ? 'Swipe gestures ON: swipe out from the centre circle · ↑↓ mode · ◀ ▶ screens · ↖ clear · ↗ send · ↙↘ space' : 'Swipe gestures OFF: use the rim half-circles');
+});
+omSwipeGuide.addEventListener('click', e=>{
+  e.stopPropagation();
+  swipeGuide=!swipeGuide; haptic(); updateSwipeGuideBtn(); drawSwipeGuide();
+  try{ localStorage.setItem('pieSwipeGuide', swipeGuide ? '1' : '0'); }catch(_){}
+  showToast(swipeGuide ? 'Swipe guide shown on the open pie' : 'Swipe guide hidden');
 });
 omTap.addEventListener('click', e=>{
   e.stopPropagation();

@@ -2,8 +2,9 @@
 
 A pie-menu keyboard for round smartwatch screens, with rotary dialing and three ways to reach a second character on every key.
 
-**Live demo:** https://phillipbryanlarson-svg.github.io/pie-text-input/
-**Technical disclosure:** on Technical Disclosure Commons (link added once it is posted)
+**Live demo:** https://phillipbryanlarson-svg.github.io/pie-text-input/ (release 1.1)
+**Technical disclosure:** [Pie-Menu Text Entry for Round Touchscreen Watches, with Rotary Dialing and Three Ways to Reach a Second Character](https://www.tdcommons.org/dpubs_series/14099), Technical Disclosure Commons
+**Version described in the disclosure:** release 1.0, [live demo](https://phillipbryanlarson-svg.github.io/pie-text-input/versions/1.0/) and [file](versions/1.0/index.html). See the [version history](#version-history).
 
 ![Letters screen](docs/figures/fig02-letters.png)
 
@@ -33,6 +34,20 @@ The home screen shows the text you are writing and three buttons: **letters**, *
 - **Word suggestions** on four curved strips between the buttons: tap one to use it, hold one for four more.
 - **The centre hub** previews what you typed; tap it to delete the last entry, or to go back when nothing is typed.
 
+### Swipes from the hub
+
+Turn on Options → Swipe gestures. Each swipe starts on the centre hub of an open pie and heads out towards the rim:
+
+| Swipe | Action |
+| --- | --- |
+| Left or right | Switch between punctuation, numbers and letters |
+| Up or down | Next or previous screen |
+| Up-left | Clear the preview |
+| Up-right | Send the preview to your notes |
+| Down-left or down-right | Space |
+
+With swipes on, a guide on the pie shows the eight directions. Options → Swipe guide hides it.
+
 ### Dialing in more detail
 
 - The wheel follows your finger, a little faster when you move quickly, and keeps turning when you pass over the rim buttons.
@@ -43,7 +58,7 @@ The home screen shows the text you are writing and three buttons: **letters**, *
 
 ### Options
 
-Hold the space half-circle on the home screen for options: themes (rainbow, dark, rustic paper), 12- or 24-hour clock, word suggestions, layout, caps lock, input mode (drag, tap, or tap + drag), endless mode, swipe gestures, extra modes, rotation lock and more.
+Hold the space half-circle on the home screen for options: themes (rainbow, dark, rustic paper), 12- or 24-hour clock, word suggestions, layout, caps lock, input mode (drag, tap, or tap + drag), endless mode, swipe gestures, swipe guide, extra modes, rotation lock and more.
 
 ## Screenshots
 
@@ -65,10 +80,28 @@ Themes: (a) dark, (b) rustic paper.
 
 ## Public disclosure
 
-This repository is a public, dated disclosure of the text-entry method it implements, published by Phillip Bryan Larson II. Its first commit date is its publication date. A full technical description, with figures and variations, is being published on Technical Disclosure Commons (link added once it is posted).
+This repository is a public, dated disclosure of the text-entry method it implements, published by Phillip Bryan Larson II. Its first commit date is the publication date of release 1.0; each later commit is dated in the same way.
 
-The reference file `index.html` has SHA-256 fingerprint
+The full technical description, with figures and variations, is published on Technical Disclosure Commons:
+
+> Larson, Phillip Bryan, "Pie-Menu Text Entry for Round Touchscreen Watches, with Rotary Dialing and Three Ways to Reach a Second Character", Technical Disclosure Commons, https://www.tdcommons.org/dpubs_series/14099
+
+The publication describes release 1.0 (internal iteration v31). Its reference file is kept unchanged at [`versions/1.0/index.html`](versions/1.0/index.html) and in the original commit, tagged [`v1.0`](https://github.com/phillipbryanlarson-svg/pie-text-input/tree/v1.0). Its SHA-256 fingerprint, the one given in the publication, is
 `543b45cc5c963377f74abe9ec5c2e33985e21deb56fe11ce3c3dd2886e19ee2f`.
+
+The current reference file, [`index.html`](index.html) (release 1.1, internal iteration v34), has SHA-256 fingerprint
+`64e87b3d2426523903cf29802f2bf76a4e6fb13c0ffbf6df34c592d6296041a2`.
+
+To check a file: `sha256sum index.html` on Linux, or `shasum -a 256 index.html` on macOS.
+
+## Version history
+
+| Release | Internal iteration | Demo | File | What changed |
+| --- | --- | --- | --- | --- |
+| 1.1 | v34 | [demo](https://phillipbryanlarson-svg.github.io/pie-text-input/) | [`index.html`](index.html) | Swipes start on the hub, in eight directions, with an on-screen guide; the swipe setting is remembered; phrase labels stay put while dialing; a mouse fix for the hub |
+| 1.0 | v31 | [demo](https://phillipbryanlarson-svg.github.io/pie-text-input/versions/1.0/) | [`versions/1.0/index.html`](versions/1.0/index.html) | First release, the version described in the publication |
+
+Details are in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
