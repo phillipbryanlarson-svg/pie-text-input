@@ -145,6 +145,12 @@ svg.pie{transition:opacity .12s ease}
 #centerBtn .hub-prev.two{font-size:14.5px;line-height:1.08;letter-spacing:0}
 #optMenu .dim{opacity:.35;pointer-events:none}
 #optMenu{max-height:96vh;overflow-y:auto}
+#centerBtn.peek{border-color:var(--arrow-on)}
+#centerBtn.cancel .cancel-x{line-height:1;opacity:.85}
+#centerBtn .hub-peek{display:flex;flex-direction:column;align-items:center;max-width:84%;text-align:center;pointer-events:none}
+#centerBtn .peek-txt{display:block;font-weight:900;color:var(--hub-ink);line-height:1.06;white-space:normal;overflow-wrap:anywhere;font-family:var(--face-font)}
+#centerBtn .peek-txt.emo{line-height:1;font-weight:400}
+#centerBtn .peek-sub{display:block;font-size:8px;font-weight:700;color:var(--hub-sub);margin-top:3px;white-space:nowrap}
 #centerBtn .hub-sub{display:block;font-size:8px;font-weight:700;color:var(--hub-sub);margin-top:2px;white-space:nowrap}
 #optMenu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);z-index:30;background:var(--menu-bg);color:var(--menu-ink);border:3px solid var(--menu-ink);border-radius:16px;box-shadow:0 10px 32px rgba(0,0,0,.45);padding:14px 16px;display:none;min-width:250px;max-width:80%;text-align:center;opacity:0;transition:opacity .12s ease, transform .12s ease}
 #optMenu.open{display:block;opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -214,9 +220,9 @@ svg.pie{transition:opacity .12s ease}
     <button id="omCaps">Caps lock: ON</button>
     <button id="omTap">Input mode: Drag</button>
     <button id="omEndless">Endless mode: OFF</button>
-    <button id="omSwipe">Swipe gestures: OFF</button>
-    <button id="omSwipeGuide">Swipe guide: ON</button>
-    <button id="omModes">Extra modes: OFF</button>
+    <button id="omSwipe">Swipe gestures: ON</button>
+    <button id="omSwipeGuide">Swipe guide: OFF</button>
+    <button id="omModes">Extra modes: ON</button>
     <button id="omRotLock">Rotation lock: OFF</button>
     <button id="omWheel">Wheel spin: reset to start</button>
     <div class="om-sub" id="omCountLabel">Return to buttons after: 1 character</div>
@@ -795,8 +801,8 @@ const SP_LETTERS=[['a','v'],['c','g'],['d','b'],['e','f'],['h','y'],['i','j'],['
 //   button 1 (letters): quick phrases · button 2 (numbers): emoji · button 3 (punctuation): accents
 // Each is a 13-slice screen that stays the same whichever way the finger turns: on every slice a big
 // item (the more used one) and a small item paired with it, written here as "big·small|big·small|…".
-// kind: words = phrases (typed with a space after; ⇧ capitalises the first letter) · emoji (⇧ swaps
-// big and small) · accent (⇧ gives capitals).
+// kind: words = phrases (typed with a space after; ⇧ swaps big and small; the caps-lock option gives
+// a capital first letter) · emoji (⇧ swaps big and small) · accent (⇧ gives capitals).
 const P2=t=>t.split('|').map(x=>x.split('·'));
 const MODES={
   1:[null,
@@ -820,14 +826,14 @@ const MODES={
   3:[null,
     {name:'ACCENT', kind:'accent', pairs:P2("á·à|â·ä|ã·å|é·è|ê·ë|í·ì|î·ï|ñ·ç|ó·ò|ô·ö|õ·ø|ú·ù|û·ü")}]
 };
-let extraModes=(()=>{ try{ return localStorage.getItem('pieModes')==='1'; }catch(_){ return false; } })();
+let extraModes=(()=>{ try{ return localStorage.getItem('pieModes')!=='0'; }catch(_){ return true; } })(); // on unless turned off
 const cqm={1:0,2:0,3:0}; // the mode showing behind each home button (0 = its own screen), kept between visits
 const curMode=()=>(extraModes && l0Choice && cqm[l0Choice]) ? MODES[l0Choice][cqm[l0Choice]] : null;
 const fixedSet=()=>l0Choice===1 || !!curMode(); // a screen whose characters don't change with the turning direction
-// what ⇧ does on the screen showing: 'case' (capitals), 'first' (capital first letter) or 'swap' (big ⇄ small)
-function shiftKind(){ const m=curMode(); if(m) return m.kind==='words' ? 'first' : m.kind==='emoji' ? 'swap' : 'case'; return l0Choice===1 ? 'case' : 'swap'; }
+// what ⇧ does on the screen showing: 'case' (capitals) or 'swap' (big ⇄ small)
+function shiftKind(){ const m=curMode(); if(m) return m.kind==='accent' ? 'case' : 'swap'; return l0Choice===1 ? 'case' : 'swap'; }
 const spCase=c=>(capsLock !== shiftOn()) ? c.toUpperCase() : c; // ⇧ (or the caps-lock option) gives capitals
-const spFirst=c=>(capsLock !== shiftOn()) ? c[0].toUpperCase()+c.slice(1) : c;
+const spFirst=c=>capsLock ? c[0].toUpperCase()+c.slice(1) : c; // phrases: only the caps-lock option capitalises (⇧ swaps them)
 function singleLift(choice,dir,idx){
   if(choice===1) return spCase(SP_LETTERS[idx][0]);
   return SP[choice].lift[dir==='ccw'?'ccw':'cw'][idx];
@@ -844,8 +850,8 @@ const nubRpx=rad=>rad*0.14+5;  // their touch radius: a little beyond what is dr
 let hubHoldTimer=null, hubHoldFired=false, suppressHubUp=false;
 const HUB_HOLD_MS=600; // hub hold: shorter than a full second — a real press-and-wait, but forgiving
 function cancelHubHold(){ if(hubHoldTimer){ clearTimeout(hubHoldTimer); hubHoldTimer=null; } }
-function hubHold(){ // hub hold (0.6s) in a pie menu: in endless mode it is the way back to the buttons
-  if(layer!==1 || !endless) return;
+function hubHold(){ // hub hold (0.6s) in a pie menu — touched there or dragged onto it: back to the buttons
+  if(layer!==1) return;
   haptic(); showToast('back to the buttons'); goBack();
 }
 function hubTap(){ if(layer===1) goBack(); } // quick hub touch: back to the buttons
@@ -1160,8 +1166,8 @@ function render(keepHighlightAngle=null){
       const t1=document.createElementNS(NS,"text");
       t1.setAttribute("x",xn); t1.setAttribute("y",yn); t1.setAttribute("class","slice-num");
       // big label = what a tap types; small outer label = the second character (hold the slice, slide
-      // off it past the rim, or tap ⇧ first). On the numbers and punctuation screens ⇧ swaps the two
-      // labels; on the letters screen it makes both capitals instead.
+      // off it past the rim, or tap ⇧ first). On the numbers, punctuation, phrase and emoji screens ⇧ swaps
+      // the two labels; on the letters and accent screens it makes them capitals instead.
       const sc=slotChars(i), flip=shiftOn() && !!sc.alt && shiftKind()==='swap', md=curMode();
       t1.textContent = flip ? sc.alt : sc.pri;
       if(md && md.kind==='emoji') t1.classList.add('emoji-big');
@@ -1247,7 +1253,7 @@ function render(keepHighlightAngle=null){
     drawSwipeGuide();
     centerBtn.classList.remove('half');
     centerBtn.style.top="50%";
-    centerBtn.innerHTML = hubHTML(); // '‹' (back), or a preview of what has been typed
+    refreshHub(); // '‹' (back), or a preview of what has been typed
     centerBtn.disabled=false;
     const dirTxt = l1Dir ? (l1Dir==='cw'?'clockwise':'counter-clockwise') : '—';
     breadcrumb.textContent = `LAYER 1 — ${(curMode() ? curMode().name : SP_NAMES[l0Choice-1]).toLowerCase()} (from L0 [${l0Choice}])`
@@ -1291,6 +1297,65 @@ const PREV_ROWS=3, PREV_NARROW=9, PREV_WIDE=5;
 let typedLog=[]; // what has been entered since the pie menu was opened (for the hub preview)
 const escHTML=t=>t.replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // the last 9 characters entered (emoji count as one character each), as HTML; more than 5 wrap onto a second line
+// ---- the peek: on the phrase and emoji screens the hub shows, for as long as the finger is down, the
+// phrase or emoji that lifting would type — the one under the lit dial pointer (top = big, bottom = small)
+// or the slice under the finger, which hides it. When the touch ends the hub goes back to its preview of
+// what has been typed, now with the new entry. Single characters don't get one: the hub keeps its preview.
+let hubPeekTxt=null, peekPending=null, peekTimer=null;
+const PEEK_DELAY=140; // ms a finger rests on a slice before its peek shows (a quick tap doesn't flash the hub)
+function peekText(){
+  const m=curMode();
+  if(layer!==1 || !fingerDown || !m || (m.kind!=='words' && m.kind!=='emoji')) return null;
+  const idx = dial ? dial.idx : highlightedIdx;
+  if(idx<0) return null;
+  return liftText(idx, !!dial && dial.arrow==='bottom') || null;
+}
+function peekHTML(t){
+  const emoji=curMode() && curMode().kind==='emoji', n=Array.from(t).length;
+  const fs = emoji ? 40 : n<=4 ? 22 : n<=8 ? 17.5 : n<=12 ? 14.5 : 12;
+  return `<div class="hub-peek"><span class="peek-txt${emoji ? ' emo' : ''}" style="font-size:${fs}px">${escHTML(t)}</span>`
+    +`<span class="peek-sub">lift to type</span></div>`;
+}
+function refreshHub(){ // the hub's usual contents; ends any peek or cancel hint
+  clearTimeout(peekTimer); peekTimer=null; peekPending=null; hubPeekTxt=null; hubCancelOn=false;
+  centerBtn.classList.remove('peek','cancel'); if(layer===1) centerBtn.innerHTML=hubHTML(); // the home screen's hub is the space half-circle
+}
+// A touch that started on a slice (or is dialing) and is now over the hub: lifting there cancels — nothing is
+// typed and the pie stays open — and holding there for HUB_HOLD_MS goes back to the buttons. The hub says so.
+let hubCancelOn=false, ptrX=-1e4, ptrY=-1e4;
+function overHubToCancel(){ return layer===1 && fingerDown && !caught && inHubButton(ptrX,ptrY); }
+function cancelHTML(){
+  return `<div class="hub-peek"><span class="peek-txt cancel-x" style="font-size:20px">✕</span>`
+    +`<span class="peek-sub">lift to cancel</span><span class="peek-sub">hold for home</span></div>`;
+}
+function updatePeek(){
+  if(overHubToCancel()){
+    if(!hubCancelOn){
+      clearTimeout(peekTimer); peekTimer=null; peekPending=null; hubPeekTxt=null; hubCancelOn=true;
+      centerBtn.classList.add('peek','cancel'); centerBtn.innerHTML=cancelHTML();
+    }
+    return;
+  }
+  if(hubCancelOn) refreshHub(); // left the hub again: back to the preview (or a peek of the slice now under the finger)
+  const t=peekText();
+  if(t===hubPeekTxt || (t!==null && t===peekPending)) return;
+  if(t===null){ if(hubPeekTxt!==null || peekPending!==null) refreshHub(); return; }
+  clearTimeout(peekTimer); peekPending=t;
+  const show=()=>{
+    peekTimer=null; peekPending=null;
+    const t2=peekText(); if(t2===null) return;
+    hubPeekTxt=t2; centerBtn.classList.add('peek'); centerBtn.innerHTML=peekHTML(t2);
+  };
+  if(dial || hubPeekTxt!==null) show(); else peekTimer=setTimeout(show, PEEK_DELAY); // dialing, or already peeking: at once
+}
+// after every lift or cancel, once the handlers have run: a touch that typed nothing ends its peek too
+['pointerup','pointercancel'].forEach(t=>window.addEventListener(t, ()=>setTimeout(updatePeek,0), true));
+// follow the touch so the hub can show its cancel hint while the finger is over it
+['pointerdown','pointermove'].forEach(t=>window.addEventListener(t, e=>{
+  if(activePointerId!==null && e.pointerId!==activePointerId) return;
+  ptrX=e.clientX; ptrY=e.clientY;
+  if(hubCancelOn || (layer===1 && fingerDown)) updatePeek();
+}, true));
 function previewText(){
   const all=typedLog.map(x=>typeof x==='string' ? x : x.s).join(''); // an accepted suggestion is one entry holding the whole word
   let g;
@@ -1317,7 +1382,7 @@ function hubHTML(){
 function noteEntry(item){ // item: the text typed, or {s,del,restore} for an accepted suggestion
   entered++; if(item) typedLog.push(item);
   if(!endless && entered>=autoReturn){ goBack(); return false; }
-  updateCountHint(); centerBtn.innerHTML=hubHTML(); refreshSuggestions(); return true;
+  updateCountHint(); refreshHub(); refreshSuggestions(); return true;
 }
 // ---- swipes out from the hub of an open pie: left / right = neighbouring pie menu, up / down = mode, up-left = clear, up-right = send, down-left / down-right = space ----
 const NUBS=[['up',0,-1,'⇧'],['down',0,1,'▼'],['left',-1,0,'◀'],['right',1,0,'▶']];
@@ -1332,7 +1397,7 @@ function nubAt(x,y){
   return null;
 }
 function setNubHi(name){ pie.querySelectorAll('.nub').forEach(g=>g.classList.toggle('hi', g.dataset.d===name)); }
-let swipesOn=(()=>{ try{ return localStorage.getItem('pieSwipes')==='1'; }catch(_){ return false; } })(); // cross-screen swipe gestures (left/right = menu, up/down = mode), an option kept between visits
+let swipesOn=(()=>{ try{ return localStorage.getItem('pieSwipes')!=='0'; }catch(_){ return true; } })(); // cross-screen swipe gestures (left/right = menu, up/down = mode), an option kept between visits
 let swipe=null; // {id,x,y,t,dir} for a touch that began while a pie menu was already open
 function takeSwipe(e){ // swipes start on the centre hub now (hubSwipe, below): a touch that began on a slice never is one
   if(swipe && swipe.id===e.pointerId) swipe=null;
@@ -1387,7 +1452,7 @@ window.addEventListener('pointerup', e=>{
   if(d) fireHubSwipe(d);
 }, true);
 window.addEventListener('pointercancel', e=>{ if(hubSwipe && e.pointerId===hubSwipe.id) hubSwipe=null; }, true);
-let swipeGuide=(()=>{ try{ return localStorage.getItem('pieSwipeGuide')!=='0'; }catch(_){ return true; } })(); // on unless turned off
+let swipeGuide=(()=>{ try{ return localStorage.getItem('pieSwipeGuide')==='1'; }catch(_){ return false; } })(); // off unless turned on
 // The swipe guide: while swipes are on, a dashed X over the open pie shows the four diagonal swipes —
 // each starts at its badge on the hub's edge and runs out to a marked zone (the directions that count).
 function drawSwipeGuide(){
@@ -1441,7 +1506,7 @@ function deleteLastEntry(quiet){
   autoSpaceAt=-1;
   entered=Math.max(0, entered-1);
   if(!quiet) haptic();
-  updateCountHint(); centerBtn.innerHTML=hubHTML(); refreshSuggestions();
+  updateCountHint(); refreshHub(); refreshSuggestions();
 }
 // left swipe from the hub: clear everything the hub previews (all typed since this pie opened)
 function clearPreview(){
@@ -1678,10 +1743,10 @@ function updateSwitchLine(ang){
 // the highlight fades a moment after a lift; a new touch cancels that, so it can't clear the new one
 let hiClearT=null;
 function clearHiLater(){ clearTimeout(hiClearT); hiClearT=setTimeout(clearHighlight,250); }
-function clearHighlight(){ sliceEls.forEach(g=>g.classList.remove('highlight')); highlightedIdx=-1; }
+function clearHighlight(){ sliceEls.forEach(g=>g.classList.remove('highlight')); highlightedIdx=-1; if(hubPeekTxt!==null || peekPending!==null) updatePeek(); }
 // the last slice the current touch was on (kept when crossing a rim half-circle clears the highlight)
 let lastHiIdx=-1;
-function highlight(idx){ if(idx>=0) lastHiIdx=idx; if(idx===highlightedIdx) return; clearHighlight(); if(idx>=0 && sliceEls[idx]){ sliceEls[idx].classList.add('highlight'); highlightedIdx=idx; } }
+function highlight(idx){ if(idx>=0) lastHiIdx=idx; if(idx===highlightedIdx) return; sliceEls.forEach(g=>g.classList.remove('highlight')); highlightedIdx=-1; if(idx>=0 && sliceEls[idx]){ sliceEls[idx].classList.add('highlight'); highlightedIdx=idx; } updatePeek(); } // moving slice to slice, the peek switches straight over
 function angleOf(x,y){ const r=wrap.getBoundingClientRect(); const cx=r.left+r.width/2, cy=r.top+r.height/2; let a=Math.atan2(y-cy,x-cx); if(a<0) a+=TAU; return a; }
 function hitTest(x,y){
   const r=wrap.getBoundingClientRect(); const cx=r.left+r.width/2, cy=r.top+r.height/2;
@@ -1879,6 +1944,7 @@ function dialHighlight(force){
   if(!dial) return;
   const idx=hitTestAngle(arrowAngle(dial.arrow), l1Count);
   if(idx!==dial.idx || force){ const quiet=force || dial.idx<0; dial.idx=idx; highlight(idx); if(!quiet) tick(); }
+  updatePeek(); // a dial that starts on the slice already lit still peeks at once
 }
 function startDial(dir, acc){
   const arrow=sideArrow(downAng); // fixed for the whole touch
@@ -1957,19 +2023,24 @@ function afterDialType(idx,arrow){ if(layer!==1) return; if(idx>=0) highlight(id
 
 // type slice idx. outer = a long hold or a slide off the rim: these type the small outer label,
 // which is the slice's second character (or, while ⇧ is on and the labels have swapped, its first)
-function selectL1(idx, outer){
+// the text a slice gives: its big entry, or its small outer one (outer = hold, slide-off, bottom pointer);
+// on the numbers, punctuation, phrase and emoji screens shift swaps the two
+function liftText(idx, outer){
   const sc=slotChars(idx);
   const wantAlt = shiftKind()==='swap' ? (outer ? !shiftOn() : shiftOn()) : !!outer;
-  let s = wantAlt ? (sc.alt || sc.pri) : sc.pri;
+  return wantAlt ? (sc.alt || sc.pri) : sc.pri;
+}
+function selectL1(idx, outer){
+  let s=liftText(idx, outer);
   if(!s){ goBack(); return; } // empty slot: just exit the pie
-  if(sc.trail) s+=' '; // phrases are followed by a space
+  if(slotChars(idx).trail) s+=' '; // phrases are followed by a space
   insertText(s); haptic();
   const dropped = shift==='once'; if(dropped) shift='off'; // a one-shot shift is used up
   // back to the three pie buttons once the set number of characters has been entered;
   // if the pie stays open and the shift was used up, redraw so the labels change back
   if(noteEntry(s) && dropped) render();
 }
-function goBack(){ if(layer===0) return; haltWheel(); cancelStripPress(); hideSwitchLine(true); cancelHubHold(); cancelSliceHold(); cancelNubHold(); if(shift==='once') shift='off'; layer=0; l0Choice=null; l1Dir=null; fingerDown=false; activePointerId=null; lastAngle=null; pie.classList.add('switching'); setTimeout(()=>{ render(); pie.classList.remove('switching'); },80); }
+function goBack(){ if(layer===0) return; refreshHub(); haltWheel(); cancelStripPress(); hideSwitchLine(true); cancelHubHold(); cancelSliceHold(); cancelNubHold(); if(shift==='once') shift='off'; layer=0; l0Choice=null; l1Dir=null; fingerDown=false; activePointerId=null; lastAngle=null; pie.classList.add('switching'); setTimeout(()=>{ render(); pie.classList.remove('switching'); },80); }
 
 wrap.addEventListener('pointerdown', e=>{
   if(e.target.closest('#optMenu')) return;
@@ -1979,6 +2050,7 @@ wrap.addEventListener('pointerdown', e=>{
   if(pointInBtn(e.clientX,e.clientY)) return; // the hub is reserved (space / options / modes): it never opens a pie
   if(menuOpen){ closeMenu(); return; }
   swipe=null; bandAcc=0; caught=false; lastHiIdx=-1; clearTimeout(hiClearT); downAng=angleOf(e.clientX,e.clientY);
+  hubHoldFired=false; suppressHubUp=false; // a fresh touch: an earlier hub hold must not block or swallow this one
   if(e.target.closest('#textBoxWrap') && !(layer===0 && hitTestL0(e.clientX,e.clientY,true)>=0)) return;
   if(layer===0){
     // hub touches already returned above, so every remaining point is judged purely by slice geometry
@@ -2037,7 +2109,11 @@ wrap.addEventListener('pointermove', e=>{
   const dist=Math.hypot(e.clientX-(rr.left+rad), e.clientY-(rr.top+rr.height/2));
   const curAng=angleOf(e.clientX,e.clientY);
   if(dial){
-    // dialing: the half-circles on the rim don't get in the way and the hub doesn't start its hold
+    // dialing: the half-circles on the rim don't get in the way. Over the hub, a hold goes home
+    // (and a lift there cancels — see handleUp).
+    if(inHubButton(e.clientX,e.clientY)){
+      if(!hubHoldTimer && !hubHoldFired) hubHoldTimer=setTimeout(()=>{ hubHoldTimer=null; hubHoldFired=true; suppressHubUp=true; hubHold(); }, HUB_HOLD_MS);
+    }else cancelHubHold();
     if(dist>rad*DIAL_OFF){ // slid off past the rim: the outer character of the lit slice
       const idx=dial.idx, arrow=dial.arrow;
       dialEnd(); finishTouch();
@@ -2049,7 +2125,7 @@ wrap.addEventListener('pointermove', e=>{
     return;
   }
   {
-    // hold the hub (0.6s): back to the buttons in endless mode (leaving the hub cancels)
+    // dragged onto the hub and held there (0.6s): back to the buttons (leaving the hub stops the hold)
     if(inHubButton(e.clientX,e.clientY)){
       if(!hubHoldTimer && !hubHoldFired){
         hubHoldTimer=setTimeout(()=>{ hubHoldTimer=null; hubHoldFired=true; suppressHubUp=true; hubHold(); }, HUB_HOLD_MS);
@@ -2132,7 +2208,11 @@ function handleUp(e){
     cancelHubHold(); hubHoldFired=false; suppressHubUp=false; cancelSliceHold(); cancelNubHold(); setNubHi(null);
     fingerDown=false; activePointerId=null; openGesture=false;
     const arrow=dial.arrow, idx=dial.idx;
-    if(e.type==='pointercancel' || inHubButton(e.clientX,e.clientY)){ dialEnd(); clearHiLater(); snapWheel(arrow, tidyAfterDial); return; }
+    if(e.type==='pointercancel' || inHubButton(e.clientX,e.clientY)){
+      dialEnd(); clearHiLater(); snapWheel(arrow, tidyAfterDial);
+      if(e.type!=='pointercancel') showToast('cancelled');
+      return;
+    }
     const v=releaseVelocity(performance.now());
     if(Math.abs(v)>FLICK_V){ coastWheel(v); return; }
     dialEnd();
@@ -2167,12 +2247,12 @@ function handleUp(e){
       endTouch(); nubPress(nbUp); return;
     }
     setNubHi(null);
-    // lifting inside the translucent hub circle = the hub tap action (back to the buttons).
-    // A hub hold that just fired suppresses this lift so the pie stays put.
+    // a drag that ends inside the hub circle cancels: nothing is typed and the pie stays open.
+    // (Holding there first goes back to the buttons; that hold's own lift does nothing more.)
     if(inHubButton(e.clientX,e.clientY)){
-      fingerDown=false; activePointerId=null; clearHiLater();
+      fingerDown=false; activePointerId=null; clearHighlight();
       if(suppressHubUp){ suppressHubUp=false; tidySpin(); return; }
-      hubTap(); tidySpin(); return;
+      showToast('cancelled'); tidySpin(); return;
     }
     // a tap, or a drag (however long) ending on a slice: the big character
     const idx=hitTest(e.clientX,e.clientY);
